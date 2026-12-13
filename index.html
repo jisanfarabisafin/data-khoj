@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ডেটা খোঁজ</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1220">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#eef1f6;--card:#fff;--tx:#0b1220;--mu:#667085;--pr:#1d3bd1;--bd:#e2e6ee}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#151d2e;--tx:#f1f4fa;--mu:#9aa6bd;--bd:#26314a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,"Noto Sans Bengali",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px}header h1{font-size:22px;margin:0;flex:1}header h1 span{color:var(--pr)}
+.pill{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:8px 14px;font-weight:700;font-size:14px}
+.pill.pr{background:var(--pr);color:#fff;border:0}
+main{flex:1;padding:0 16px 16px;max-width:640px;width:100%;margin:0 auto}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:6px;margin-bottom:14px}
+.tabs button{flex:1;border:0;background:none;color:var(--tx);padding:12px;border-radius:13px;font-size:15px;font-weight:600}
+.tabs button.on{background:var(--tx);color:var(--bg)}
+input,button{font:inherit}
+input{width:100%;padding:15px 16px;border-radius:16px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:16px;margin-bottom:10px}
+.btn{width:100%;padding:15px;border:0;border-radius:16px;background:var(--pr);color:#fff;font-weight:700;font-size:16px;margin-top:4px}
+.btn.g{background:#12a150}.btn.o{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:15px}.row b{color:var(--mu);font-weight:600}
+.mu{color:var(--mu);font-size:14px}.hide{display:none}
+.u{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.u .n{flex:1;min-width:150px}
+.sm{border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:10px;padding:8px 11px;font-weight:600}
+footer{text-align:center;padding:14px;font-size:13px;color:var(--mu)}
+#msg{color:#d92d20;font-size:14px;min-height:20px;margin:4px 0}
+</style></head><body>
+<header><h1>ডেটা <span>খোঁজ</span></h1><button id="inst" class="pill pr hide">ইনস্টল</button><span id="coin" class="pill hide"></span><button id="out" class="pill hide">বের হন</button></header>
+<main>
+<section id="auth" class="hide">
+ <div class="card"><h3 id="at">লগইন</h3>
+ <input id="nm" class="hide" placeholder="আপনার নাম">
+ <input id="ph" type="tel" inputmode="numeric" placeholder="ফোন নাম্বার">
+ <input id="pw" type="password" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)">
+ <div id="msg"></div>
+ <button id="go" class="btn">লগইন</button>
+ <button id="sw" class="btn o">নতুন অ্যাকাউন্ট খুলুন</button></div>
+</section>
+<section id="app" class="hide">
+ <div class="tabs"><button id="t1" class="on">খুঁজুন</button><button id="t2" class="hide">অ্যাডমিন</button></div>
+ <div id="s1"><input id="q" placeholder="যেকোনো কিছু লিখে খুঁজুন..." enterkeyhint="search"><button id="sb" class="btn">খুঁজুন (১ কয়েন)</button><div id="msg2" class="mu" style="margin:10px 0"></div><div id="res"></div>
+ <div id="empty" class="card hide"><b>আপনার কয়েন শেষ</b><p class="mu">কয়েন যোগ করতে সরাসরি যোগাযোগ করুন:</p><button class="btn g" id="wa">WhatsApp-এ মেসেজ</button><button class="btn o" id="cl">ফোন করুন</button></div></div>
+ <div id="s2" class="hide">
+  <div class="card"><b>ডেটা আপলোড (CSV)</b><p class="mu">প্রথম লাইন হবে কলামের নাম। UTF-8 CSV দিন।</p><input type="file" id="f" accept=".csv"><button id="up" class="btn">আপলোড করুন</button><div id="um" class="mu"></div></div>
+  <div class="card"><b>ইউজার</b><div id="us"></div></div>
+ </div>
+</section>
+</main>
+<footer>তৈরি করেছেন <b id="cr"></b></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),sb=supabase.createClient(CFG.url,CFG.key);let me=null,reg=false;
+$('#cr').textContent=CFG.credit;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+let dp;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').classList.remove('hide')});
+$('#inst').onclick=async()=>{if(dp){dp.prompt();dp=null;$('#inst').classList.add('hide')}};
+const mail=p=>p.replace(/\D/g,'')+'@phone.app';
+const show=(...a)=>{['auth','app'].forEach(i=>$('#'+i).classList.toggle('hide',!a.includes(i)))};
+$('#sw').onclick=()=>{reg=!reg;$('#nm').classList.toggle('hide',!reg);$('#at').textContent=reg?'নতুন অ্যাকাউন্ট':'লগইন';$('#go').textContent=reg?'অ্যাকাউন্ট খুলুন':'লগইন';$('#sw').textContent=reg?'আগে থেকেই অ্যাকাউন্ট আছে':'নতুন অ্যাকাউন্ট খুলুন'};
+$('#go').onclick=async()=>{const p=$('#ph').value,w=$('#pw').value,m=$('#msg');m.textContent='';
+ if(p.replace(/\D/g,'').length<10||w.length<6){m.textContent='সঠিক ফোন নাম্বার ও ৬+ অক্ষরের পাসওয়ার্ড দিন';return}
+ const r=reg?await sb.auth.signUp({email:mail(p),password:w,options:{data:{name:$('#nm').value}}}):await sb.auth.signInWithPassword({email:mail(p),password:w});
+ if(r.error){m.textContent=reg?'অ্যাকাউন্ট খোলা যায়নি (হয়তো আগেই আছে)':'ফোন নাম্বার বা পাসওয়ার্ড ভুল';return}
+ load()};
+$('#out').onclick=async()=>{await sb.auth.signOut();me=null;$('#res').innerHTML='';load()};
+async function load(){const{data:{session}}=await sb.auth.getSession();
+ ['coin','out'].forEach(i=>$('#'+i).classList.toggle('hide',!session));
+ if(!session){show('auth');return}
+ const{data}=await sb.from('profiles').select('*').eq('id',session.user.id).single();me=data;
+ if(!me){show('auth');return}
+ $('#coin').textContent=me.is_admin?'অ্যাডমিন':'🪙 '+me.coins;$('#t2').classList.toggle('hide',!me.is_admin);show('app');
+ $('#empty').classList.toggle('hide',me.is_admin||me.coins>0)}
+function tab(n){$('#s1').classList.toggle('hide',n!=1);$('#s2').classList.toggle('hide',n!=2);$('#t1').classList.toggle('on',n==1);$('#t2').classList.toggle('on',n==2);if(n==2)users()}
+$('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function search(){const q=$('#q').value.trim();if(!q)return;$('#msg2').textContent='খুঁজছি...';$('#res').innerHTML='';
+ const{data,error}=await sb.rpc('search_items',{q});
+ if(error){const t=error.message||'';$('#msg2').textContent=t.includes('no_coins')?'কয়েন শেষ':t.includes('blocked')?'আপনার অ্যাকাউন্ট বন্ধ আছে, যোগাযোগ করুন':'সমস্যা হয়েছে, আবার চেষ্টা করুন';await load();return}
+ $('#msg2').textContent=data.length?data.length+' টি ফলাফল':'কিছু পাওয়া যায়নি';
+ $('#res').innerHTML=data.map(r=>'<div class="card">'+Object.entries(r.data).map(([k,v])=>'<div class="row"><b>'+esc(k)+'</b><span>'+esc(v)+'</span></div>').join('')+'</div>').join('');load()}
+$('#sb').onclick=search;$('#q').onkeydown=e=>{if(e.key==='Enter')search()};
+$('#wa').onclick=()=>open('https://wa.me/'+CFG.whatsapp+'?text='+encodeURIComponent('আমার কয়েন শেষ, কয়েন যোগ করে দিন। ফোন: '+(me?.phone||'')));
+$('#cl').onclick=()=>location.href='tel:'+CFG.phone;
+async function users(){const{data}=await sb.from('profiles').select('*').order('phone');
+ $('#us').innerHTML=(data||[]).map(u=>'<div class="u card"><div class="n"><b>'+esc(u.name||u.phone)+'</b><div class="mu">'+esc(u.phone)+(u.is_admin?' • অ্যাডমিন':' • 🪙 '+u.coins)+(u.blocked?' • বন্ধ':'')+'</div></div>'+(u.is_admin?'':'<button class="sm" data-c="'+u.id+'" data-n="10">+১০</button><button class="sm" data-c="'+u.id+'" data-n="50">+৫০</button><button class="sm" data-c="'+u.id+'" data-n="0">অন্য</button><button class="sm" data-b="'+u.id+'" data-v="'+!u.blocked+'">'+(u.blocked?'চালু':'বন্ধ')+'</button>')+'</div>').join('')}
+$('#us').onclick=async e=>{const b=e.target;if(b.dataset.c){let n=+b.dataset.n;if(!n){n=parseInt(prompt('কত কয়েন? (কমাতে - দিন)'));if(!n)return}await sb.rpc('add_coins',{uid:b.dataset.c,n})}
+ else if(b.dataset.b)await sb.rpc('set_blocked',{uid:b.dataset.b,b:b.dataset.v==='true'});else return;users()};
+function csv(t){const r=[];let row=[],f='',q=false;t=t.replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const c=t[i];
+ if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){row.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);f='';if(row.some(x=>x))r.push(row);row=[]}else f+=c}
+ if(f||row.length){row.push(f);r.push(row)}return r}
+$('#up').onclick=async()=>{const file=$('#f').files[0],m=$('#um');if(!file){m.textContent='ফাইল বাছুন';return}
+ const rows=csv(await file.text());if(rows.length<2){m.textContent='ফাইলে ডেটা নেই';return}
+ const h=rows[0].map(x=>x.trim()),items=rows.slice(1).map(r=>{const d={};h.forEach((k,i)=>d[k]=(r[i]||'').trim());return{data:d,txt:Object.values(d).join(' ').toLowerCase()}});
+ if(confirm('আগের সব ডেটা মুছে নতুন ডেটা বসাবেন? (Cancel দিলে আগেরটার সাথে যোগ হবে)'))await sb.from('items').delete().neq('id',0);
+ for(let i=0;i<items.length;i+=500){m.textContent='আপলোড হচ্ছে '+Math.min(i+500,items.length)+'/'+items.length;const{error}=await sb.from('items').insert(items.slice(i,i+500));if(error){m.textContent='ত্রুটি: '+error.message;return}}
+ m.textContent='সম্পন্ন: '+items.length+' টি রেকর্ড'};
+load();
+</script></body></html>
